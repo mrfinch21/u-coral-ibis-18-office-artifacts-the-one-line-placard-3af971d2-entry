@@ -28,14 +28,26 @@ if (ENTRY.trim().length === 0) {
   console.error("gate fail: entry is only white space");
   process.exit(1);
 }
+// The placard is one line: no line breaks may hide inside it.
+if (ENTRY.includes("\n") || ENTRY.includes("\r")) {
+  console.error("gate fail: entry must be a single line");
+  process.exit(1);
+}
 
 mkdirSync("/output", { recursive: true });
 writeFileSync(OUTPUT_PATH, ENTRY, "utf8");
 
-// Read-back verify: the file on disk must be byte-identical to the line.
+// Read-back verify: the file on disk must be byte-identical to the line,
+// and its bytes must decode back to the same string (valid UTF-8, no
+// trailing newline or extra bytes added by the write).
 const onDisk = readFileSync(OUTPUT_PATH, "utf8");
 if (onDisk !== ENTRY) {
   console.error("verify fail: /output/entry.txt differs from the entry line");
+  process.exit(1);
+}
+const roundTrip = Buffer.from(onDisk, "utf8").toString("utf8");
+if (roundTrip !== ENTRY || Buffer.byteLength(onDisk, "utf8") !== Buffer.byteLength(ENTRY, "utf8")) {
+  console.error("verify fail: /output/entry.txt is not clean UTF-8");
   process.exit(1);
 }
 
